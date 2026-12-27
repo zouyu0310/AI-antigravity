@@ -42,14 +42,15 @@ try:
         page.evaluate("() => window.__EXPORT_API__.prepareHiRes(1.5)")
 
         ffmpeg_cmd = [
-            "ffmpeg", "-y",
+            "ffmpeg", "-y", "-loglevel", "warning",
             "-f", "image2pipe", "-vcodec", "mjpeg", "-framerate", str(FPS), "-i", "-",
             "-i", wav_path,
-            "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-preset", "fast", "-crf", "17", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
             OUT_MP4,
         ]
-        proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+        stderr_file = tempfile.TemporaryFile(mode="w+b")
+        proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=stderr_file)
 
         batch_size = 15
         for start_i in range(0, TOTAL_FRAMES, batch_size):
@@ -69,8 +70,10 @@ try:
                 print(f"Frames {end_i}/{TOTAL_FRAMES} ({end_i*100/TOTAL_FRAMES:.0f}%) - {time.time()-t_start:.1f}s", flush=True)
 
         proc.stdin.close()
-        stderr_out = proc.stderr.read().decode("utf-8", errors="ignore")
         ret = proc.wait()
+        stderr_file.seek(0)
+        stderr_out = stderr_file.read().decode("utf-8", errors="ignore")
+        stderr_file.close()
         browser.close()
         if ret != 0:
             print("FFMPEG ERROR:", stderr_out[-1500:])

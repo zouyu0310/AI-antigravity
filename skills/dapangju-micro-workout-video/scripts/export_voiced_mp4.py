@@ -7,8 +7,10 @@ Usage:
     python3 export_voiced_mp4.py <episode.html> <episode_config.json> <final_output.mp4>
 """
 import asyncio
+import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,6 +18,17 @@ import tempfile
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 EXPORT_SCRIPT = os.path.join(SCRIPT_DIR, "export_mp4.py")
 VOICE_NAME = "zh-CN-XiaoxiaoNeural"
+
+
+def ensure_dependencies(need_tts: bool = True):
+    """Auto-install ffmpeg/ffprobe and edge-tts in fresh remote VMs if missing."""
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        print("[ENV] ffmpeg/ffprobe not found — installing via apt-get...", flush=True)
+        subprocess.run(["sudo", "apt-get", "update", "-qq"], check=True)
+        subprocess.run(["sudo", "apt-get", "install", "-y", "-qq", "ffmpeg"], check=True)
+    if need_tts and importlib.util.find_spec("edge_tts") is None:
+        print("[ENV] edge-tts not found — installing via pip...", flush=True)
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "edge-tts"], check=True)
 
 
 async def gen_tts(text: str, out_mp3: str, rate: str = "+4%"):
@@ -39,9 +52,11 @@ def main():
     # Guard against awkward banned phrases in voiceovers
     voices = cfg.get("voices", [])
     for v in voices:
-        for bad in ("点个大赞", "给你点赞", "血栓", "排毒"):
+        for bad in ("点个大赞", "给你点赞", "血栓", "排毒", "第一关", "第二关", "第三关", "第1关", "第2关", "第3关", "第 1 关", "第 2 关", "第 3 关", "最后一关", "通关"):
             if bad in v["text"]:
                 raise ValueError(f"Banned phrase '{bad}' found in voiceover: {v['text']}")
+
+    ensure_dependencies(need_tts=bool(voices))
 
     # Compute exact full duration from config (matching build_episode.py)
     m = cfg["music"]

@@ -66,7 +66,7 @@ def audit_config(cfg: dict) -> dict:
 
     # Check forbidden awkward phrases
     blob = json.dumps(cfg, ensure_ascii=False)
-    for bad in ("点个大赞", "给你点赞", "血栓", "排毒", "排湿"):
+    for bad in ("点个大赞", "给你点赞", "血栓", "排毒", "排湿", "第一关", "第二关", "第三关", "第1关", "第2关", "第3关", "第 1 关", "第 2 关", "第 3 关", "最后一关", "通关"):
         if bad in blob:
             print(f"[WARN] Forbidden/awkward phrase detected in config: '{bad}'! Please revise.")
 
@@ -597,7 +597,7 @@ def build_html(cfg: dict, cfg_dir: str) -> str:
 
         ctx.font = '600 18px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
         ctx.fillText('当前动作', 42, 222);
-        let actText = t >= FINALE_START ? '完美通关' : L.idle, actCol = t >= FINALE_START ? hiBoth : ink;
+        let actText = t >= FINALE_START ? '全部完成' : L.idle, actCol = t >= FINALE_START ? hiBoth : ink;
         if (st.lastHit && st.sinceLast < 0.44) {{
           if (st.lastHit.side === 'B') {{ actText = L.bothAction; actCol = hiBoth; }}
           else if (st.lastHit.side === 'L') {{ actText = L.leftAction; actCol = hiSingle; }}
@@ -757,11 +757,73 @@ def build_html(cfg: dict, cfg_dir: str) -> str:
         }}
         ctx.restore();
         if (active && !isClap) {{
-          ctx.strokeStyle = C.isDarkBg ? C.mintGlow : C.single; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+          ctx.strokeStyle = aSt.isBoth ? (C.isDarkBg ? C.goldBright : C.both) : (C.isDarkBg ? C.mintGlow : C.single); ctx.lineWidth = 3.4; ctx.lineCap = 'round';
           ctx.globalAlpha = clamp(imp * 1.15, 0, 1); ctx.beginPath();
-          if (side < 0) ctx.arc(tgtX - 6, tgtY, 22, Math.PI*0.72, Math.PI*1.28);
+          if (isStretch) ctx.arc(tgtX, tgtY - 6, 20, -Math.PI*0.82, -Math.PI*0.18);
+          else if (side < 0) ctx.arc(tgtX - 6, tgtY, 22, Math.PI*0.72, Math.PI*1.28);
           else ctx.arc(tgtX + 6, tgtY, 22, -Math.PI*0.28, Math.PI*0.28);
           ctx.stroke();
+        }}
+        ctx.restore();
+      }}
+
+      function drawAnklePumpLeg(hipX, hipY, side, aSt) {{
+        const imp = aSt.impulse, active = imp > 0.14;
+        const footX = hipX + side * (4 - imp * 2);
+        const footY = hipY + 46 - imp * 11;
+        ctx.save();
+        // Cute chunky orange tabby leg
+        const grad = ctx.createLinearGradient(hipX, hipY, footX, footY);
+        grad.addColorStop(0, '#FAAC53'); grad.addColorStop(1, '#FEBF72');
+        ctx.fillStyle = grad; ctx.strokeStyle = C.outline || '#5B3E2B'; ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.moveTo(hipX - 18, hipY - 6);
+        ctx.quadraticCurveTo(hipX - 20, hipY + 22, footX - 14, footY - 2);
+        ctx.lineTo(footX + 14, footY - 2);
+        ctx.quadraticCurveTo(hipX + 20, hipY + 22, hipX + 18, hipY - 6);
+        ctx.closePath(); ctx.fill();
+        // Tabby stripes on thigh/calf
+        ctx.save(); ctx.clip();
+        ctx.strokeStyle = '#E28A38'; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
+        const sxDir = side < 0 ? -1 : 1;
+        for (const dy of [12, 24]) {{
+          ctx.beginPath(); ctx.moveTo(hipX + sxDir*19, hipY + dy); ctx.lineTo(hipX + sxDir*5, hipY + dy + 2); ctx.stroke();
+        }}
+        ctx.restore();
+        // Side leg outlines (open at hip so it merges seamlessly into torso)
+        ctx.strokeStyle = C.outline || '#5B3E2B'; ctx.lineWidth = 2.3; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(hipX - 18, hipY); ctx.quadraticCurveTo(hipX - 19, hipY + 22, footX - 13, footY - 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(hipX + 18, hipY); ctx.quadraticCurveTo(hipX + 19, hipY + 22, footX + 13, footY - 2); ctx.stroke();
+
+        // White sock cat foot flexing upward on ankle pump!
+        ctx.save();
+        ctx.translate(footX, footY);
+        const rx = 15.5 + imp * 1.5;
+        const ry = 13.5 + imp * 5.2;
+        ctx.rotate(side * (0.10 - imp * 0.14));
+        ctx.fillStyle = '#FFF8EC'; ctx.strokeStyle = C.outline || '#5B3E2B'; ctx.lineWidth = 2.3;
+        ctx.beginPath(); ctx.ellipse(0, -imp * 4, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Show cute pink paw pads when toes flex upward (dorsiflexion!)
+        if (imp > 0.20) {{
+          ctx.globalAlpha = clamp((imp - 0.20) / 0.45, 0, 1);
+          ctx.fillStyle = '#F7A6B8';
+          ctx.beginPath(); ctx.ellipse(0, 1 - imp * 4, 5.2, 4.4, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(-5.8, -5.8 - imp * 4, 2.3, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(0, -7.8 - imp * 4, 2.5, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(5.8, -5.8 - imp * 4, 2.3, 0, Math.PI * 2); ctx.fill();
+        }} else {{
+          // Subtle toe creases when relaxed downward
+          ctx.strokeStyle = C.outline || '#5B3E2B'; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(-4, 6); ctx.lineTo(-4, 11); ctx.moveTo(4, 6); ctx.lineTo(4, 11); ctx.stroke();
+        }}
+        ctx.restore();
+
+        // Crisp upward flex indicator arc above flexed toes
+        if (active) {{
+          ctx.strokeStyle = aSt.isBoth ? (C.isDarkBg ? C.goldBright : C.both) : (C.isDarkBg ? C.mintGlow : C.single);
+          ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+          ctx.globalAlpha = clamp(imp * 1.15, 0, 1);
+          ctx.beginPath(); ctx.arc(footX, footY - 12 - imp * 5, 19, -Math.PI * 0.80, -Math.PI * 0.20); ctx.stroke();
         }}
         ctx.restore();
       }}
@@ -790,6 +852,48 @@ def build_html(cfg: dict, cfg_dir: str) -> str:
           ctx.strokeStyle = C.gold || '#F5BD38'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
           ctx.beginPath(); ctx.moveTo(0,-20); ctx.lineTo(0,-33); ctx.moveTo(-12,-16); ctx.lineTo(-22,-26); ctx.moveTo(12,-16); ctx.lineTo(22,-26); ctx.stroke();
           ctx.restore();
+        }} else if (CFG.actionType === 'ankle_pump') {{
+          // Side-view calf + ankle + foot flexing upward toward shin (勾脚尖)!
+          ctx.save(); ctx.translate(cx, cy); ctx.scale(side < 0 ? 1 : -1, 1);
+          // Bed line underneath
+          ctx.strokeStyle = '#D7E5D1'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-58, 34); ctx.lineTo(58, 34); ctx.stroke();
+          // Horizontal calf resting on bed
+          ctx.fillStyle = '#FAAC53'; ctx.strokeStyle = C.outline || '#5B3E2B'; ctx.lineWidth = 2.3;
+          roundRectPath(ctx, -4, 4, 62, 26, 13); ctx.fill(); ctx.stroke();
+          // Calf stripes
+          ctx.strokeStyle = '#E28A38'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(18, 6); ctx.lineTo(18, 15); ctx.moveTo(32, 6); ctx.lineTo(32, 15); ctx.stroke();
+          // Ankle pivot at (-4, 17): rest=-0.52 rad (toes relaxed outward), pump=+0.33 rad (toes hooked back toward shin!)
+          ctx.save(); ctx.translate(-4, 17); ctx.rotate(-0.52 + imp * 0.85);
+          ctx.fillStyle = '#FFF8EC'; ctx.strokeStyle = C.outline || '#5B3E2B'; ctx.lineWidth = 2.3;
+          roundRectPath(ctx, -12, -34, 24, 42, 12); ctx.fill(); ctx.stroke();
+          if (imp > 0.25) {{
+            ctx.fillStyle = '#F7A6B8';
+            ctx.beginPath(); ctx.ellipse(-7, -14, 3.2, 5.2, 0, 0, Math.PI*2); ctx.fill();
+          }}
+          ctx.restore();
+          // Curved dorsiflexion arrow pointing clockwise back toward shin
+          if (active) {{
+            ctx.strokeStyle = aSt.isBoth ? C.both : C.single; ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.beginPath(); ctx.arc(-4, 14, 42, -Math.PI*0.78, -Math.PI*0.44); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(-2, -32); ctx.lineTo(7, -27); ctx.lineTo(0, -21); ctx.stroke();
+          }}
+          ctx.restore();
+        }} else if (CFG.actionType === 'stretch_up') {{
+          ctx.save(); ctx.translate(cx, cy); ctx.scale(side < 0 ? 1 : -1, 1);
+          ctx.fillStyle = '#F9AC52'; ctx.strokeStyle = C.outline || '#5B3E2B'; ctx.lineWidth = 2.3;
+          ctx.beginPath(); ctx.ellipse(28, 30, 28, 36, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#FFF9EF'; ctx.beginPath(); ctx.ellipse(36, 34, 15, 22, 0, 0, Math.PI*2); ctx.fill();
+          ctx.save(); ctx.translate(6, 18); ctx.rotate(-0.55 + imp * 1.65);
+          ctx.fillStyle = '#F9AC52'; ctx.strokeStyle = C.outline || '#5B3E2B'; ctx.lineWidth = 2.3;
+          roundRectPath(ctx, -44, -10, 48, 20, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#FFF7EA'; ctx.beginPath(); ctx.ellipse(-42, 0, 11.5, 9.5, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+          ctx.restore();
+          if (active) {{
+            ctx.strokeStyle = aSt.isBoth ? C.both : C.single; ctx.lineWidth = 3.2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.beginPath(); ctx.moveTo(-38,-12); ctx.lineTo(-38,-32); ctx.moveTo(-44,-25); ctx.lineTo(-38,-32); ctx.lineTo(-32,-25); ctx.stroke();
+          }}
+          ctx.restore();
         }} else {{
           ctx.save(); ctx.translate(cx, cy); ctx.scale(side < 0 ? 1 : -1, 1);
           ctx.fillStyle = '#F9AC52'; ctx.strokeStyle = C.outline || '#5B3E2B'; ctx.lineWidth = 2.3;
@@ -812,7 +916,7 @@ def build_html(cfg: dict, cfg_dir: str) -> str:
         ctx.font = '800 19.5px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
         ctx.fillStyle = active ? (aSt.isBoth ? (C.isDarkBg ? C.goldBright : C.both) : (C.isDarkBg ? C.mintGlow : C.singleDark)) : (C.isDarkBg ? C.subOnRed : C.textSub);
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(active ? (aSt.isBoth ? L.bothAction : `${{label}}展开`) : `${{label}}准备`, cx, cy + r + 21);
+        ctx.fillText(active ? (aSt.isBoth ? L.bothAction : (side < 0 ? L.leftAction : L.rightAction)) : `${{label}}准备`, cx, cy + r + 21);
         ctx.restore();
       }}
 
@@ -869,8 +973,13 @@ def build_html(cfg: dict, cfg_dir: str) -> str:
             }}
 
             const shY = -sofaH + sofaH * SC.shoulderYRatio, shOffX = sofaW * SC.shoulderXRatio;
-            drawArticulatedArm(-shOffX, shY, -1, st.left);
-            drawArticulatedArm( shOffX, shY,  1, st.right);
+            if (CFG.actionType === 'ankle_pump') {{
+              drawAnklePumpLeg(-shOffX, shY, -1, st.left);
+              drawAnklePumpLeg( shOffX, shY,  1, st.right);
+            }} else {{
+              drawArticulatedArm(-shOffX, shY, -1, st.left);
+              drawArticulatedArm( shOffX, shY,  1, st.right);
+            }}
 
             if (CFG.actionType === 'cheer_clap' && isBothHit && maxImp > 0.35) {{
               const bu = clamp((maxImp - 0.35) / 0.65, 0, 1);
@@ -1017,7 +1126,7 @@ def build_html(cfg: dict, cfg_dir: str) -> str:
         seekBar.value = t.toFixed(2);
         timeLabel.textContent = `${{formatTime(t)}} / ${{formatTime(DURATION)}}`;
         const st = getState(t);
-        stageLabel.textContent = t >= FINALE_START ? `完美通关 · ${{TOTAL_HITS}}/${{TOTAL_HITS}}` : `第 ${{st.stage}} 关 · ${{st.count}}/${{TOTAL_HITS}}`;
+        stageLabel.textContent = t >= FINALE_START ? `全部完成 · ${{TOTAL_HITS}}/${{TOTAL_HITS}}` : `第 ${{st.stage}} 阶段 · ${{st.count}}/${{TOTAL_HITS}}`;
       }}
       function tick() {{
         if (playing && audioCtx) {{
